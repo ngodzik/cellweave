@@ -74,7 +74,7 @@ impl<S: SimState> Simulation<S> {
     pub fn resistant_fraction(&self, level: f64) -> Option<f64> {
         let responses = self.relative_responses(level)?;
         let resistant = responses.iter().filter(|&&r| r < RESISTANT_BELOW).count();
-        (!responses.is_empty()).then(|| resistant as f64 / responses.len() as f64)
+        (!responses.is_empty()).then_some(resistant as f64 / responses.len() as f64)
     }
 
     /// Each living cell's chance of starting apoptosis under the stress at
