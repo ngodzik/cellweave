@@ -156,8 +156,8 @@ fn retarget_one(runner: &Runner, view: View, glow: &mut Glow) {
     glow.birth.resize(cells, 0.0);
     glow.death.resize(cells, 0.0);
     glow.dying.resize(cells, 0.0);
-    for id in known..cells {
-        glow.birth[id] = 1.0;
+    for birth in glow.birth.iter_mut().skip(known) {
+        *birth = 1.0;
     }
     for (id, fate) in fates.iter().enumerate() {
         let was_alive = matches!(
