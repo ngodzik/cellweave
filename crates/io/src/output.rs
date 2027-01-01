@@ -46,7 +46,7 @@ pub struct MeasurementLog {
 }
 
 /// The columns, in the order [`MeasurementLog::record`] writes them.
-pub const MEASUREMENT_COLUMNS: &str = "mcs,cycling,quiescent,necrotic,differentiating,apoptotic,exposure,born,gone,clones,lesion,vessel,perfused,sprouts,regressed,immune,killed,tissue_radius,necrotic_radius,viable_depth";
+pub const MEASUREMENT_COLUMNS: &str = "mcs,cycling,quiescent,necrotic,differentiating,apoptotic,exposure,born,gone,clones,lesion,vessel,perfused,sprouts,regressed,immune,killed,tissue_radius,necrotic_radius,viable_depth,perturbation";
 
 impl MeasurementLog {
     /// Start the table in `dir`, which must exist, with its header row.
@@ -72,7 +72,7 @@ impl MeasurementLog {
     /// [`CellweaveError::Simulation`] when the file cannot be written.
     pub fn record(&mut self, m: &Measurements) -> Result<(), CellweaveError> {
         self.line(&format!(
-            "{},{},{},{},{},{},{:.4},{},{},{},{},{},{},{},{},{},{},{:.4},{:.4},{:.4}",
+            "{},{},{},{},{},{},{:.4},{},{},{},{},{},{},{},{},{},{},{:.4},{:.4},{:.4},{:.4}",
             m.mcs,
             m.cycling,
             m.quiescent,
@@ -92,7 +92,8 @@ impl MeasurementLog {
             m.killed,
             m.tissue_radius,
             m.necrotic_radius,
-            m.viable_depth
+            m.viable_depth,
+            m.perturbation
         ))
     }
 
@@ -257,6 +258,7 @@ mod tests {
             differentiating: 0,
             apoptotic: 5,
             exposure: 0.5,
+            perturbation: 0.25,
             born: 9,
             gone: 4,
             clones: 2,
@@ -280,7 +282,7 @@ mod tests {
         assert_eq!(lines[0], MEASUREMENT_COLUMNS);
         assert_eq!(
             lines[1],
-            "7,3,2,1,0,5,0.5000,9,4,2,6,113,113,1,2,3,4,12.0000,0.3333,11.6667"
+            "7,3,2,1,0,5,0.5000,9,4,2,6,113,113,1,2,3,4,12.0000,0.3333,11.6667,0.2500"
         );
         assert_eq!(
             lines[0].split(',').count(),

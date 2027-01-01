@@ -827,6 +827,7 @@ fn read_input(inputs: &CellInputs, name: &str) -> f64 {
         "stress" => inputs.stress.0,
         "waste" => inputs.waste.0,
         "necrotic_factor" => inputs.necrotic_factor.0,
+        "perturbation" => inputs.perturbation.0,
         _ => 0.0,
     }
 }

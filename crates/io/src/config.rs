@@ -2,7 +2,7 @@
 
 use cellweave_core::{
     Angiogenesis, CellweaveError, CloneId, Cycle, Exposure, Immunity, NecroticFactor, NetworkSpec,
-    OxygenSource, Seeding, StillMedium, Tracing, Waste,
+    OxygenSource, Perturbation, Seeding, StillMedium, Tracing, Waste,
 };
 use cellweave_engine::simulation::{DEFAULT_MAX_CELLS, DEFAULT_SEED, Lesion, Scenario};
 use serde::{Deserialize, Serialize};
@@ -132,6 +132,11 @@ pub struct SimConfig {
     /// none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub necrotic_factor: Option<NecroticFactor>,
+    /// A perturbation of the cells' networks, coming in where oxygen does
+    /// and read by each cell's network as its `perturbation` input. Left
+    /// out, there is none, and the run is the one it always was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub perturbation: Option<Perturbation>,
     /// A bath whose medium is still, so that the oxygen next to the tissue
     /// falls as the tissue takes up more. Left out, the medium is held at
     /// the source's level up to the tissue.
@@ -184,7 +189,7 @@ pub const BUILT_IN_NETWORK: &str = include_str!("../../../examples/networks/ras-
 /// The networks shipped under `examples/networks`, compiled in by file name,
 /// so that a program built on cellweave carries them without the repository
 /// beside it.
-const SHIPPED_NETWORKS: [(&str, &str); 13] = [
+const SHIPPED_NETWORKS: [(&str, &str); 14] = [
     (
         "epithelium-no-pressing.toml",
         include_str!("../../../examples/networks/epithelium-no-pressing.toml"),
@@ -192,6 +197,10 @@ const SHIPPED_NETWORKS: [(&str, &str); 13] = [
     (
         "epithelium.toml",
         include_str!("../../../examples/networks/epithelium.toml"),
+    ),
+    (
+        "fuller-cell-perturbed.toml",
+        include_str!("../../../examples/networks/fuller-cell-perturbed.toml"),
     ),
     (
         "fuller-cell.toml",
@@ -354,6 +363,7 @@ impl SimConfig {
             contact_order: self.contact_order,
             waste: self.waste,
             necrotic_factor: self.necrotic_factor,
+            perturbation: self.perturbation,
             still_medium: self.still_medium,
         })
     }
@@ -478,6 +488,7 @@ impl Default for SimConfig {
             contact_order: default_contact_order(),
             waste: None,
             necrotic_factor: None,
+            perturbation: None,
             still_medium: None,
         }
     }

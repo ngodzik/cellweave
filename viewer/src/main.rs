@@ -3,7 +3,7 @@
 //! Usage:
 //!
 //! ```text
-//! cellweave-viewer [--config <path>] [--seed <n>] [--view fate|oxygen|clone|stress|vegf|flow]
+//! cellweave-viewer [--config <path>] [--seed <n>] [--view fate|oxygen|clone|stress|perturbation|vegf|flow]
 //!                  [--beside <path> | --undo <clone>,<clone>... [--undo-at <step>]]
 //!                  [--batch <steps>] [--zoom <factor>] [--spin] [--no-panel]
 //!                  [--protein <name>] [--open <x>,<y> [--open-at <step>] [--follow]]
@@ -110,11 +110,12 @@ fn main() -> Result<()> {
             "oxygen" => paint::View::Oxygen,
             "clone" => paint::View::Clone,
             "stress" => paint::View::Stress,
+            "perturbation" => paint::View::Perturbation,
             "vegf" => paint::View::Vegf,
             "flow" => paint::View::Flow,
             other => {
                 return Err(anyhow!(
-                    "--view {other}: expected fate, oxygen, clone, stress, vegf or flow"
+                    "--view {other}: expected fate, oxygen, clone, stress, perturbation, vegf or flow"
                 ));
             }
         },

@@ -84,14 +84,44 @@ impl<S: SimState> Simulation<S> {
     /// apoptosis role. Asked of each network on a copy, out of the tissue, as
     /// [`Simulation::resistant_fraction`] explains.
     pub fn relative_responses(&self, level: f64) -> Option<Vec<f64>> {
+        self.responses_under(level, 0.0)
+    }
+
+    /// The share of living cells that have become insensitive to the
+    /// perturbation at `level`: those whose network, under it, gives a
+    /// chance of starting apoptosis below [`RESISTANT_BELOW`] of what the
+    /// unmutated network's would be. `None` when the network has no
+    /// apoptosis role or nothing lives.
+    ///
+    /// Asked of each network on a copy, out of the tissue, as
+    /// [`Simulation::resistant_fraction`] explains: a cell the perturbation
+    /// does not reach is not counted as insensitive for being out of reach.
+    pub fn insensitive_fraction(&self, level: f64) -> Option<f64> {
+        let responses = self.responses_to_perturbation(level)?;
+        let insensitive = responses.iter().filter(|&&r| r < RESISTANT_BELOW).count();
+        (!responses.is_empty()).then_some(insensitive as f64 / responses.len() as f64)
+    }
+
+    /// Each living cell's chance of starting apoptosis under the
+    /// perturbation at `level`, as a fraction of the unmutated network's, as
+    /// [`Simulation::relative_responses`] gives it for the stress.
+    pub fn responses_to_perturbation(&self, level: f64) -> Option<Vec<f64>> {
+        self.responses_under(0.0, level)
+    }
+
+    /// Each living cell's chance of starting apoptosis with full oxygen, no
+    /// crowding, and the stress and the perturbation at the levels given,
+    /// as a fraction of the unmutated network's.
+    fn responses_under(&self, stress: f64, perturbation: f64) -> Option<Vec<f64>> {
         let inputs = CellInputs {
             o2: Concentration(1.0),
             egf: Concentration(0.2),
             vegf: Concentration(0.0),
             crowding: Concentration(0.0),
-            stress: Concentration(level),
+            stress: Concentration(stress),
             waste: Concentration(0.0),
             necrotic_factor: Concentration(0.0),
+            perturbation: Concentration(perturbation),
         };
         let yardstick = self.pristine().apoptosis_under(&inputs, RESPONSE_TIME)?;
         let mut responses = Vec::new();

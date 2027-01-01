@@ -35,6 +35,9 @@ pub struct Measurements {
     /// Level of the lethal stress held at its source at this step, zero
     /// without an exposure or while it is off.
     pub exposure: f64,
+    /// Level of the perturbation held at its source at this step, zero
+    /// without one or while it is off.
+    pub perturbation: f64,
     /// Cells ever born, the first one included, or the whole first sheet.
     pub born: u64,
     /// Cells that have left for good: resorbed to nothing after dying, or
@@ -211,6 +214,7 @@ impl<S: SimState> Simulation<S> {
                 .scenario()
                 .exposure
                 .map_or(0.0, |e| e.level_at(self.last_mcs())),
+            perturbation: self.perturbation_level(),
             born: self.born(),
             gone: self.gone(),
             clones: self.clone_sizes().iter().filter(|&&n| n > 0).count(),
@@ -330,6 +334,7 @@ mod tests {
             contact_order: 1,
             waste: None,
             necrotic_factor: None,
+            perturbation: None,
             still_medium: None,
         }
     }

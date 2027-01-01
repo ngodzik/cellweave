@@ -381,6 +381,7 @@ pub fn label(name: &str) -> String {
         "stress" => "stress",
         "waste" => "waste",
         "necrotic_factor" => "necrotic f.",
+        "perturbation" => "perturb.",
         "egfr" => "EGFR",
         "ras" => "RAS",
         "raf" => "RAF",

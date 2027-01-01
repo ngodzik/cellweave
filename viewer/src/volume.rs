@@ -171,6 +171,7 @@ fn build(sim: &Simulation<Running>, view: View, cut: bool) -> Mesh {
         match view {
             View::Oxygen => Some(sim.oxygen().value_at(i) as f32),
             View::Stress => sim.stress().map(|f| f.value_at(i) as f32),
+            View::Perturbation => sim.perturbation().map(|f| f.value_at(i) as f32),
             _ => None,
         }
     };

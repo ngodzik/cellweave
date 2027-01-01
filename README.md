@@ -35,7 +35,7 @@ Every cell is a set of pixels with a shape, pressing on its neighbours. Inside e
 
 The animations are sped up: a few seconds stand for days to months of a tissue's life. Each says in its corner what its colours mean.
 
-Also in it: the spheroid at the top, grown in a volume, which stops near the size measured spheroids stop at once the medium of its well is still ([chapter 27](docs/27-spheroids-in-a-volume.md)), the same spheroid in the plane ([chapter 25](docs/25-measured-against-spheroids.md)), a lethal stress and the resistance it selects, rewinding a history to see what one mutation changed, and campaigns that run many histories side by side.
+Also in it: the spheroid at the top, grown in a volume, which stops near the size measured spheroids stop at once the medium of its well is still ([chapter 27](docs/27-spheroids-in-a-volume.md)), the same spheroid in the plane ([chapter 25](docs/25-measured-against-spheroids.md)), a lethal stress and the resistance it selects, rewinding a history to see what one mutation changed, campaigns that run many histories side by side, and a pressure on one protein of the network, kept up or let go of whenever the tissue falls, with a prediction about it that failed ([chapter 29](docs/29-a-pressure-that-lets-go.md)).
 
 ## Set against real data
 
@@ -98,11 +98,11 @@ ffmpeg -framerate 30 -pattern_type glob -i 'frames/*.png' run.mp4
 
 ## Learn how it works
 
-[The course](docs/README.md) explains the program from the biology up, in 29 chapters, each answering one question: what a thing is in the body, what cellweave makes of it, which choices were made and why, where in the code it lives, and what is still a placeholder. It is kept in step with the code, and its last chapter lists what the model does not say.
+[The course](docs/README.md) explains the program from the biology up, in 30 chapters, each answering one question: what a thing is in the body, what cellweave makes of it, which choices were made and why, where in the code it lives, and what is still a placeholder. It is kept in step with the code, and its last chapter lists what the model does not say.
 
 ## Under the hood
 
-Rust, in four crates whose dependency graph enforces the layering: `cellweave-core` (types, no I/O, no computation), `cellweave-engine` (the lattice, the networks, the fields, the loop), `cellweave-io` (configuration and output) and the command line; the viewer sits on top in a workspace of its own. The same seed gives the same run, byte for byte, on any machine and any number of threads, and the CI checks it on every push, with fmt, clippy, docs, 223 tests green on Linux, macOS and Windows, the oldest supported Rust, and `cargo-deny`.
+Rust, in four crates whose dependency graph enforces the layering: `cellweave-core` (types, no I/O, no computation), `cellweave-engine` (the lattice, the networks, the fields, the loop), `cellweave-io` (configuration and output) and the command line; the viewer sits on top in a workspace of its own. The same seed gives the same run, byte for byte, on any machine and any number of threads, and the CI checks it on every push, with fmt, clippy, docs, 232 tests green on Linux, macOS and Windows, the oldest supported Rust, and `cargo-deny`.
 
 ```bash
 cargo fmt --all -- --check

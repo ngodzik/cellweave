@@ -178,6 +178,7 @@ fn retarget_one(runner: &Runner, view: View, glow: &mut Glow) {
         .collect();
     let oxygen = sim.oxygen();
     let stress = sim.stress();
+    let perturbation = sim.perturbation();
     let vegf = sim.vegf();
     let (w, h) = lattice.dims();
     for y in 0..h {
@@ -201,6 +202,10 @@ fn retarget_one(runner: &Runner, view: View, glow: &mut Glow) {
                 _ if view == View::Stress => {
                     let s = stress.map_or(0.0, |f| f.concentration_at(x, y)) as f32;
                     paint::ramp(s) * CYCLING_GLOW
+                }
+                _ if view == View::Perturbation => {
+                    let p = perturbation.map_or(0.0, |f| f.concentration_at(x, y)) as f32;
+                    paint::ramp(p) * CYCLING_GLOW
                 }
                 _ if view == View::Vegf => {
                     let v = vegf.map_or(0.0, |f| f.concentration_at(x, y)) as f32;

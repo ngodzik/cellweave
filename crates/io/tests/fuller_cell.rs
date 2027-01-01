@@ -35,6 +35,7 @@ fn inputs(o2: f64, stress: f64) -> CellInputs {
         stress: Concentration(stress),
         waste: Concentration(0.0),
         necrotic_factor: Concentration(0.0),
+        perturbation: Concentration(0.0),
     }
 }
 

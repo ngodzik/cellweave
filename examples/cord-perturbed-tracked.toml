@@ -1,0 +1,30 @@
+# The cord of cord-perturbed.toml, under a perturbation paced by the tissue
+# it presses on (chapter 29).
+#
+# From step 400 the perturbation is switched on whenever the living cells
+# number forty or more, and off once they have fallen to twenty or fewer.
+# Between the two it stays as it was. Nothing else differs from
+# cord-perturbed.toml, so the two are the same history up to step 400.
+#
+#   ./target/release/cellweave --config examples/cord-perturbed.toml \
+#       --versus examples/cord-perturbed-tracked.toml --seeds 1-20
+
+width = 300
+height = 300
+mcs = 3000
+temperature = 10.0
+snapshot_interval = 50
+output_dir = "output-cord-perturbed-tracked"
+oxygen_uptake = 0.00002  # calibrated on measured melanoma spheroids (chapter 25)
+mutation_rate = 0.05
+network = "networks/fuller-cell-perturbed.toml"
+
+[oxygen_source]
+kind = "vessel"
+radius = 6
+
+[perturbation]
+intensity = 1.0
+uptake = 0.00002
+start = 400
+pacing = { kind = "tracked", above = 40, below = 20 }

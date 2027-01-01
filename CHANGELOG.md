@@ -2,6 +2,19 @@
 
 Versions follow [semantic versioning](https://semver.org). While the version is 0.x the project is in early development: anything may change from one version to the next, configurations and results included. Each version says what changed in what a run does, so that a result can be tied to the version that produced it.
 
+## Unreleased
+
+A perturbation: a pressure on one protein of the cells' networks, kept up or paced by the tissue it presses on. Every run of an earlier example is the run it was.
+
+Two changes are incompatible, for a program built on cellweave's crates: `CellInputs` gains `perturbation` and `Scenario` gains `perturbation`, so a literal of either needs the field; and `INPUT_NAMES` has seven names.
+
+- **A perturbation.** A configuration's `[perturbation]` is a field that comes in where oxygen does and that each cell's network reads as its `perturbation` input. Its `pacing` is `continuous`, `periodic`, or `tracked`: on when the living cells number `above` or more, off at `below` or fewer.
+- **A network it presses on.** `examples/networks/fuller-cell-perturbed.toml` is the fuller cell with MEK switched off by the perturbation and BIM, which ERK destroys, switching BAX on: a cell whose MEK is held down stops growing and dies of it.
+- **Kept up against tracked.** `examples/cord-perturbed.toml` and `examples/cord-perturbed-tracked.toml` differ by their pacing alone. Over twenty seeds the pressure kept up brings the tissue down in seventeen and the tracked one in none; the prediction, written first, was the opposite (chapter 29).
+- **Measurements.** `measurements.csv` gains a last column, `perturbation`; `campaign.csv` gains `insensitive`, `perturbed` and `escaped_at`, and a campaign's summary a line for them.
+- **The viewer.** `--view perturbation` colours by the field, and the population plot shades the steps it was on.
+- **The course.** Chapter 29 is the perturbation; what the model does not say is now chapter 30.
+
 ## 0.3.0 (2026-11-08)
 
 A fuller cell, eighteen proteins between what a cell reads and what it decides, and a window in the viewer that opens one cell to show them. Every run of an earlier example is the run it was.

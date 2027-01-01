@@ -24,6 +24,16 @@ use rayon::prelude::*;
 /// Fraction of the exposure's intensity a cell's response is measured at.
 const RESPONSE_LEVEL: f64 = 0.5;
 
+/// A tissue has escaped a perturbation once its living cells outnumber this
+/// many times those alive when the perturbation started: past anything a
+/// tissue held in check reaches.
+const ESCAPE_FACTOR: f64 = 1.5;
+
+/// A tissue has been brought down by a perturbation when it ends with no
+/// more than this share of the living cells it had when the perturbation
+/// started.
+const BROUGHT_DOWN: f64 = 0.1;
+
 /// One arm of a campaign: a name and what it runs.
 pub struct Arm {
     /// Shown in the table and the file.
@@ -55,6 +65,16 @@ struct Outcome {
     /// Mean response of the living to the stress at the end, relative to
     /// the unmutated network's: one unchanged, lower less sensitive.
     response: Option<f64>,
+    /// Share of the living that is insensitive to the perturbation at the
+    /// end, when the run has one and the network an apoptosis role.
+    insensitive: Option<f64>,
+    /// Steps the perturbation was on, when the run has one.
+    perturbed: Option<u64>,
+    /// The first step, from the perturbation's start on, at whose end the
+    /// living outnumbered [`ESCAPE_FACTOR`] times those alive at its start.
+    escaped_at: Option<u64>,
+    /// Living cells at the first step the perturbation could be on.
+    at_start: Option<usize>,
     /// The latest mutations of the clone holding the most living cells.
     leading: String,
     /// For each node, the share of the living whose lineage carries a change
@@ -111,6 +131,9 @@ fn run(arm: &Arm, index: usize, seed: u64) -> Result<Outcome> {
         ..arm.scenario.clone()
     };
     let exposure = scenario.exposure;
+    let perturbation = scenario.perturbation;
+    let mut at_start: Option<usize> = None;
+    let mut escaped_at = None;
     let lesion_at = scenario.lesion.as_ref().map(|l| l.at);
     let (mut sim, _) = Simulation::new(scenario, &arm.spec)?.start()?;
     let mut lesion_lost_at = None;
@@ -118,9 +141,17 @@ fn run(arm: &Arm, index: usize, seed: u64) -> Result<Outcome> {
     let mut reached_edge = false;
     for _ in 0..arm.steps {
         let step = sim.step()?;
-        if exposure.is_some_and(|e| step.mcs >= e.start) {
+        if exposure.is_some_and(|e| step.mcs >= e.start)
+            || perturbation.is_some_and(|p| step.mcs >= p.start)
+        {
             let living = sim.living();
             nadir = Some(nadir.map_or(living, |n| n.min(living)));
+            if perturbation.is_some() {
+                let start = *at_start.get_or_insert(living);
+                if escaped_at.is_none() && living as f64 > ESCAPE_FACTOR * start as f64 {
+                    escaped_at = Some(step.mcs);
+                }
+            }
         }
         if lesion_lost_at.is_none()
             && lesion_at.is_some_and(|at| step.mcs >= at)
@@ -143,6 +174,8 @@ fn run(arm: &Arm, index: usize, seed: u64) -> Result<Outcome> {
         .and_then(|l| sim.relative_responses(l))
         .filter(|r| !r.is_empty())
         .map(|r| r.iter().sum::<f64>() / r.len() as f64);
+    let insensitive =
+        perturbation.and_then(|p| sim.insensitive_fraction(RESPONSE_LEVEL * p.intensity));
     let sizes = sim.clone_sizes();
     let leading = (0..sizes.len())
         .filter(|&c| sizes[c] > 0)
@@ -174,6 +207,10 @@ fn run(arm: &Arm, index: usize, seed: u64) -> Result<Outcome> {
         nadir,
         resistant,
         response,
+        insensitive,
+        perturbed: perturbation.map(|_| sim.perturbed_steps()),
+        escaped_at,
+        at_start,
         leading,
         coverage: sim.coverage(),
         lesion: lesion_at.map(|_| m.lesion),
@@ -205,12 +242,12 @@ pub fn campaign(arms: &[Arm], seeds: RangeInclusive<u64>, dir: &Path) -> Result<
     outcomes.sort_by_key(|o| (o.seed, o.arm));
 
     let mut csv = String::from(
-        "seed,arm,end_mcs,reached_edge,living,cycling,quiescent,clones,nadir,resistant,response,leading,lesion,lesion_lost_at,necrotic,vessel,perfused,sprouted,regressed,depth,crushed,immune,killed,evasion,coverage\n",
+        "seed,arm,end_mcs,reached_edge,living,cycling,quiescent,clones,nadir,resistant,response,leading,lesion,lesion_lost_at,necrotic,vessel,perfused,sprouted,regressed,depth,crushed,immune,killed,evasion,insensitive,perturbed,escaped_at,coverage\n",
     );
     for o in &outcomes {
         let _ = writeln!(
             csv,
-            "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+            "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
             o.seed,
             arms[o.arm].name,
             o.end_mcs,
@@ -239,6 +276,10 @@ pub fn campaign(arms: &[Arm], seeds: RangeInclusive<u64>, dir: &Path) -> Result<
             o.immune.map_or_else(String::new, |(n, _)| n.to_string()),
             o.immune.map_or_else(String::new, |(_, k)| k.to_string()),
             o.evasion.map_or_else(String::new, |e| format!("{e:.4}")),
+            o.insensitive
+                .map_or_else(String::new, |i| format!("{i:.4}")),
+            o.perturbed.map_or_else(String::new, |s| s.to_string()),
+            o.escaped_at.map_or_else(String::new, |s| s.to_string()),
             o.coverage
                 .iter()
                 .filter(|(_, share)| *share > 0.0)
@@ -273,6 +314,37 @@ pub fn campaign(arms: &[Arm], seeds: RangeInclusive<u64>, dir: &Path) -> Result<
             );
         }
         text.push('\n');
+        if arm.scenario.perturbation.is_some() {
+            let insensitive: Vec<f64> = mine.iter().filter_map(|o| o.insensitive).collect();
+            let perturbed: Vec<f64> = mine
+                .iter()
+                .filter_map(|o| o.perturbed)
+                .map(|s| s as f64)
+                .collect();
+            let escaped: Vec<f64> = mine
+                .iter()
+                .filter_map(|o| o.escaped_at)
+                .map(|s| s as f64)
+                .collect();
+            let down = mine
+                .iter()
+                .filter(|o| {
+                    o.at_start
+                        .is_some_and(|s| o.living as f64 <= BROUGHT_DOWN * s as f64)
+                })
+                .count();
+            let _ = write!(
+                text,
+                "    perturbation: on for {} steps, insensitive share {}, brought down in {down} of {n}, escaped in {} of {n}",
+                spread(&perturbed),
+                spread(&insensitive),
+                escaped.len()
+            );
+            if !escaped.is_empty() {
+                let _ = write!(text, ", at step {}", spread(&escaped));
+            }
+            text.push('\n');
+        }
         let vessel: Vec<f64> = mine
             .iter()
             .filter_map(|o| o.vessel)
@@ -414,6 +486,27 @@ pub fn campaign(arms: &[Arm], seeds: RangeInclusive<u64>, dir: &Path) -> Result<
             "    weaker response, more resistant: {}",
             tally(&pairs, |o| o.response.map(|r| -r))
         );
+        if arms.iter().all(|a| a.scenario.perturbation.is_some()) {
+            let _ = writeln!(
+                text,
+                "    larger insensitive share: {}",
+                tally(&pairs, |o| o.insensitive)
+            );
+            // A tissue that never escaped is given the step past the run's
+            // last, so that it counts as escaping later than one that did.
+            let _ = writeln!(
+                text,
+                "    escaped later, or not at all: {}",
+                tally(&pairs, |o| Some(
+                    o.escaped_at.map_or(f64::INFINITY, |s| s as f64)
+                ))
+            );
+            let _ = writeln!(
+                text,
+                "    more steps under the perturbation: {}",
+                tally(&pairs, |o| o.perturbed.map(|s| s as f64))
+            );
+        }
         let _ = writeln!(
             text,
             "    more lesion cells at the end: {}",
