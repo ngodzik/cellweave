@@ -1,0 +1,34 @@
+# The evolving cord of chapter 6, its cells carrying the fuller network with
+# one protein a perturbation can press on, under a perturbation kept up from
+# step 400 on (chapter 29).
+#
+# The perturbation comes in through the vessel and holds MEK down. A cell
+# whose MEK is held down stops growing and, in time, dies of it. Daughters
+# mutate one division in twenty, and some mutations loosen the hold or route
+# around it. Nothing says which.
+#
+# Paired with cord-perturbed-tracked.toml, which differs by its pacing alone,
+# under the same seeds: the two are the same history up to step 400.
+#
+#   ./target/release/cellweave --config examples/cord-perturbed.toml \
+#       --versus examples/cord-perturbed-tracked.toml --seeds 1-20
+
+width = 300
+height = 300
+mcs = 3000
+temperature = 10.0
+snapshot_interval = 50
+output_dir = "output-cord-perturbed"
+oxygen_uptake = 0.00002  # calibrated on measured melanoma spheroids (chapter 25)
+mutation_rate = 0.05
+network = "networks/fuller-cell-perturbed.toml"
+
+[oxygen_source]
+kind = "vessel"
+radius = 6
+
+[perturbation]
+intensity = 1.0
+uptake = 0.00002
+start = 400
+pacing = { kind = "continuous" }

@@ -1,0 +1,48 @@
+# The fuller cell of fuller-cell.toml, with one protein a perturbation can
+# press on (chapter 29).
+#
+# MEK reads the scenario's perturbation, which switches it off in proportion
+# to how much of each there is. With MEK held down ERK falls, and two things
+# follow. The cell asks for less size, since ERK is its growth signal. And
+# BIM rises: ERK marks BIM for destruction, so a cell whose ERK is low keeps
+# its BIM, which opens the mitochondria as BAX does. A cell that depends on
+# its growth relay dies of losing it.
+#
+# Nothing here says what a cell must change to stop responding. A mutation
+# scales one rate, of any term: the hold the perturbation has on MEK, what
+# MEK does to ERK, how fast ERK is lost, what ERK does to BIM.
+#
+# The rates are not measured. They are set so that a cell out of the
+# perturbation's reach behaves as the fuller cell does, within what the
+# tests pin, and one at its source starts apoptosis with a chance of about
+# one in a hundred a step.
+
+extends = "fuller-cell.toml"
+
+[[nodes]]
+name = "mek"
+initial = 0.28
+terms = [
+  { kind = "activated_by", source = "raf", rate = 1.0, hill = { n = 2.0, k = 0.55 } },
+  { kind = "inhibited_by", source = "perturbation", rate = 2.0 },
+  { kind = "decays", rate = 0.4 },
+]
+
+# BIM, held near its level and destroyed on ERK's signal.
+[[nodes]]
+name = "bim"
+initial = 0.36
+terms = [
+  { kind = "relaxes_to", value = 1.0, rate = 0.1 },
+  { kind = "inhibited_by", source = "erk", rate = 0.2, hill = { n = 4.0, k = 0.2 } },
+]
+
+[[nodes]]
+name = "bax"
+initial = 0.0
+terms = [
+  { kind = "activated_by", source = "p53", rate = 0.5 },
+  { kind = "activated_by", source = "bim", rate = 0.046 },
+  { kind = "inhibited_by", source = "bcl2", rate = 0.5 },
+  { kind = "decays", rate = 0.5 },
+]

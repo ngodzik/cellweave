@@ -98,7 +98,7 @@ Run against the healthy network in the cord of chapter 5, under the same seed fo
 
 A node whose name appears in both **replaces** the inherited one whole, rather than merging term by term. Replacing is the more predictable of the two: what a node is, after the override, is written in one place. A new name is appended, and roles and mechanics are inherited when left out. A file that extends itself round a loop is refused, with the loop named.
 
-Every name a term reads is resolved when the file is loaded, against the nodes and against the names the environment provides: `oxygen`, `egf`, `crowding` (chapter 7), `stress` (chapter 8), and `waste` and `necrotic_factor` (chapter 27). A term reading anything else is an error naming what it read and listing what is known, rather than a silent zero in the middle of a run.
+Every name a term reads is resolved when the file is loaded, against the nodes and against the names the environment provides: `oxygen`, `egf`, `crowding` (chapter 7), `stress` (chapter 8), `waste` and `necrotic_factor` (chapter 27), and `perturbation` (chapter 29). A term reading anything else is an error naming what it read and listing what is known, rather than a silent zero in the middle of a run.
 
 ### How the equations are solved
 

@@ -20,13 +20,14 @@ use serde::{Deserialize, Serialize};
 ///
 /// These names are the engine's, not the configuration's: they exist because
 /// something outside the cell computes them. More appear as the coupling grows.
-pub const INPUT_NAMES: [&str; 6] = [
+pub const INPUT_NAMES: [&str; 7] = [
     "oxygen",
     "egf",
     "crowding",
     "stress",
     "waste",
     "necrotic_factor",
+    "perturbation",
 ];
 
 /// Cooperative binding: `source^n / (k^n + source^n)` stands in for `source`.

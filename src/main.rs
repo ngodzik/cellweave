@@ -203,6 +203,8 @@ fn run(config: SimConfig, config_path: Option<&str>) -> Result<()> {
                 step.relax_steps,
                 if step.exposure > 0.0 {
                     format!(" | stress {:.2}", step.exposure)
+                } else if step.perturbation > 0.0 {
+                    format!(" | perturbation {:.2}", step.perturbation)
                 } else {
                     String::new()
                 }

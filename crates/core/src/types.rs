@@ -103,6 +103,82 @@ pub struct Exposure {
     pub schedule: Schedule,
 }
 
+/// A perturbation of the cells' networks: an abstract agent that comes in
+/// from wherever oxygen does, spreads between the cells, is taken up by them,
+/// and reaches each cell's network as its `perturbation` input. What it does
+/// there is the network's to say: the file names the node it holds back.
+///
+/// It stands for nothing in particular, as the lethal stress does. Where the
+/// stress damages a cell, a perturbation presses on one protein, as a
+/// knockdown does in a culture dish. What the model can say about it is how a
+/// population that varies responds to a pressure that is kept up, or let go
+/// of whenever the population falls.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Perturbation {
+    /// Level held at the source while the perturbation is on, as a fraction
+    /// of the most the network files are written for.
+    pub intensity: f64,
+    /// What one living pixel takes up per unit time, as a fraction of the
+    /// level at the source. The higher, the shorter the distance the
+    /// perturbation reaches into the tissue.
+    pub uptake: f64,
+    /// First lattice step it can be on.
+    pub start: u64,
+    /// When it is on, from `start` on.
+    pub pacing: Pacing,
+}
+
+/// When a perturbation is on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", tag = "kind")]
+pub enum Pacing {
+    /// On at every step from the start.
+    Continuous,
+    /// On for `on` steps, off for `off`, over and over.
+    Periodic {
+        /// Steps on, in each cycle.
+        on: u64,
+        /// Steps off, in each cycle.
+        off: u64,
+    },
+    /// Paced by the population it presses on: switched on when the living
+    /// cells number `above` or more, off when they have fallen to `below`
+    /// or fewer, and left as it is in between.
+    Tracked {
+        /// Living cells at or above which it is switched on.
+        above: usize,
+        /// Living cells at or below which it is switched off.
+        below: usize,
+    },
+}
+
+impl Perturbation {
+    /// Whether the perturbation is on at lattice step `mcs`, given whether
+    /// it was on at the step before and how many cells are alive.
+    ///
+    /// Before `start` it is off. A tracked perturbation is the only pacing
+    /// that reads the population, and the only one with a memory: between
+    /// its two bounds it stays as it was.
+    pub fn is_on(&self, mcs: u64, was_on: bool, living: usize) -> bool {
+        if mcs < self.start {
+            return false;
+        }
+        match self.pacing {
+            Pacing::Continuous => true,
+            Pacing::Periodic { on, off } => (mcs - self.start) % (on + off).max(1) < on,
+            Pacing::Tracked { above, below } => {
+                if living >= above {
+                    true
+                } else if living <= below {
+                    false
+                } else {
+                    was_on
+                }
+            }
+        }
+    }
+}
+
 /// Vessels that grow towards the tissue that calls for them.
 ///
 /// Living cells secrete their angiogenic node's level into a VEGF field that
@@ -430,6 +506,9 @@ pub struct CellInputs {
     /// Local level of the factor dead cells release. Zero when the scenario
     /// has none.
     pub necrotic_factor: Concentration,
+    /// Local level of the perturbation, as a fraction of what the source
+    /// holds while it is on. Zero when the scenario has none.
+    pub perturbation: Concentration,
 }
 
 // ── CPM parameters derived from ODE state ────────────────────────────────────

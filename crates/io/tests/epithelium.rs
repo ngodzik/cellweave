@@ -45,6 +45,7 @@ fn sheet(size: u32) -> Scenario {
         contact_order: 1,
         waste: None,
         necrotic_factor: None,
+        perturbation: None,
         still_medium: None,
     }
 }

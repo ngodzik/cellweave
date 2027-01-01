@@ -46,9 +46,10 @@ pub fn draw(
         .show(ctx, |ui| {
             let sheet = matches!(experiment.scenario.seeding, Seeding::Sheet { .. });
             let exposed = experiment.scenario.exposure.is_some();
+            let perturbed = experiment.scenario.perturbation.is_some();
             describe(ui, &experiment);
             ui.separator();
-            census(ui, runner, sheet, exposed);
+            census(ui, runner, sheet, exposed, perturbed);
             if !beside.is_empty() {
                 ui.separator();
                 compared(ui, runner, beside, &divergence);
@@ -142,7 +143,7 @@ fn describe(ui: &mut egui::Ui, experiment: &Experiment) {
 
 /// The population as it stands. A sheet has no core and no supply to
 /// measure depth from, so its shape is left out.
-fn census(ui: &mut egui::Ui, runner: &Runner, sheet: bool, exposed: bool) {
+fn census(ui: &mut egui::Ui, runner: &Runner, sheet: bool, exposed: bool, perturbed: bool) {
     let Some(c) = runner.latest() else {
         ui.label(if runner.settling() {
             "Solving the oxygen field for the first time…"
@@ -162,6 +163,17 @@ fn census(ui: &mut egui::Ui, runner: &Runner, sheet: bool, exposed: bool) {
         row("necrotic", c.necrotic.to_string());
         if c.differentiating > 0 {
             row("leaving", c.differentiating.to_string());
+        }
+        if perturbed {
+            row("apoptotic", c.apoptotic.to_string());
+            row(
+                "perturbation",
+                if c.perturbation > 0.0 {
+                    format!("on, {:.2}", c.perturbation)
+                } else {
+                    "off".to_owned()
+                },
+            );
         }
         if exposed {
             row("apoptotic", c.apoptotic.to_string());
@@ -243,6 +255,9 @@ fn colouring(ui: &mut egui::Ui, view: &mut View, experiment: &Experiment) {
         if experiment.scenario.exposure.is_some() {
             ui.selectable_value(&mut chosen, View::Stress, "stress");
         }
+        if experiment.scenario.perturbation.is_some() {
+            ui.selectable_value(&mut chosen, View::Perturbation, "perturbation");
+        }
         if let Some(a) = experiment.scenario.angiogenesis {
             ui.selectable_value(&mut chosen, View::Vegf, "vegf");
             if a.perfusion == Perfusion::Flow {
@@ -265,7 +280,9 @@ fn colouring(ui: &mut egui::Ui, view: &mut View, experiment: &Experiment) {
                 if experiment.scenario.seeding != Seeding::Single {
                     swatch(ui, paint::DIFFERENTIATING, "leaving");
                 }
-                if experiment.scenario.exposure.is_some() {
+                if experiment.scenario.exposure.is_some()
+                    || experiment.scenario.perturbation.is_some()
+                {
                     swatch(ui, paint::APOPTOTIC, "apoptotic");
                 }
                 swatch(ui, paint::VESSEL, "vessel");
@@ -299,7 +316,7 @@ fn colouring(ui: &mut egui::Ui, view: &mut View, experiment: &Experiment) {
             chosen = View::Protein(index);
             gradient(ui);
         }
-        View::Oxygen | View::Stress | View::Vegf => gradient(ui),
+        View::Oxygen | View::Stress | View::Perturbation | View::Vegf => gradient(ui),
         View::Flow => {
             gradient(ui);
             ui.horizontal_wrapped(|ui| {
@@ -351,8 +368,9 @@ fn plot(ui: &mut egui::Ui, runner: &Runner, sheet: bool) {
             .allow_boxed_zoom(false)
             .include_y(0.0)
     };
-    // Shade the steps the stress was on, behind the population, so a fall
-    // and a recovery can be read against what caused them.
+    // Shade the steps the stress or the perturbation was on, behind the
+    // population, so a fall and a recovery can be read against what caused
+    // them.
     let top = runner
         .history
         .iter()
@@ -361,7 +379,11 @@ fn plot(ui: &mut egui::Ui, runner: &Runner, sheet: bool) {
         .unwrap_or(0) as f64;
     let stride = stride_of(&runner.history);
     let mut exposed: Vec<(f64, f64)> = Vec::new();
-    for m in runner.history.iter().filter(|m| m.exposure > 0.0) {
+    for m in runner
+        .history
+        .iter()
+        .filter(|m| m.exposure > 0.0 || m.perturbation > 0.0)
+    {
         let t = m.mcs as f64;
         match exposed.last_mut() {
             Some((_, end)) if t - *end <= stride => *end = t,
@@ -373,7 +395,8 @@ fn plot(ui: &mut egui::Ui, runner: &Runner, sheet: bool) {
             let band = vec![[start, 0.0], [end, 0.0], [end, top], [start, top]];
             plot.polygon(
                 // Unnamed, so it stays out of the legend: the shading is
-                // explained by the stress row of the census above.
+                // explained by the stress or perturbation row of the census
+                // above.
                 Polygon::new("", PlotPoints::from(band))
                     .fill_color(egui::Color32::from_rgba_unmultiplied(150, 50, 200, 70))
                     .stroke(egui::Stroke::NONE),

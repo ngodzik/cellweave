@@ -22,6 +22,7 @@ enum Source {
     Stress,
     Waste,
     NecroticFactor,
+    Perturbation,
     Node(usize),
 }
 
@@ -35,6 +36,7 @@ fn input_source(name: &str) -> Option<Source> {
         "stress" => Some(Source::Stress),
         "waste" => Some(Source::Waste),
         "necrotic_factor" => Some(Source::NecroticFactor),
+        "perturbation" => Some(Source::Perturbation),
         _ => None,
     }
 }
@@ -164,8 +166,9 @@ pub const GAINED_RATE: f64 = 0.1;
 
 /// How many of the environment's inputs, counted from the first, a gained
 /// term may read: those there were when rewiring was written. The waste and
-/// the necrotic factor came with chapter 27, and only a scenario with one
-/// computes it; leaving them out keeps every run that rewires the run it was.
+/// the necrotic factor came with chapter 27 and the perturbation with
+/// chapter 29, and only a scenario with one computes it; leaving them out
+/// keeps every run that rewires the run it was.
 const REWIRED_INPUTS: usize = 4;
 
 /// One heritable change to a network.
@@ -675,6 +678,7 @@ impl Network {
             Source::Stress => inputs.stress.0.max(0.0),
             Source::Waste => inputs.waste.0.max(0.0),
             Source::NecroticFactor => inputs.necrotic_factor.0.max(0.0),
+            Source::Perturbation => inputs.perturbation.0.max(0.0),
             Source::Node(i) => state[i],
         }
     }
@@ -765,6 +769,7 @@ impl Network {
             Source::Stress => "stress",
             Source::Waste => "waste",
             Source::NecroticFactor => "necrotic_factor",
+            Source::Perturbation => "perturbation",
             Source::Node(i) => &self.names[i],
         }
     }
@@ -845,6 +850,7 @@ mod tests {
             stress: Concentration(0.0),
             waste: Concentration(0.0),
             necrotic_factor: Concentration(0.0),
+            perturbation: Concentration(0.0),
         }
     }
 
@@ -1297,6 +1303,7 @@ mod tests {
             let mut net = Network::from_spec(&spec, 100).unwrap();
             let inputs = CellInputs {
                 necrotic_factor: Concentration(factor),
+                perturbation: Concentration(0.0),
                 ..at(1.0, 0.0)
             };
             net.step(TimeStep(dt), &inputs);

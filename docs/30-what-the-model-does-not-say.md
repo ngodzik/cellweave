@@ -1,4 +1,4 @@
-# 29. What the model does not say
+# 30. What the model does not say
 
 The placeholders, the missing units, and why emergence is the whole point.
 
@@ -35,6 +35,7 @@ What is a placeholder today, gathered from the chapters:
 | clocks | 8 units of network time per lattice step | the network answers in 2 steps and a cell divides in 20 |
 | evolution | mutation rate 1 in 20; factor between 1/2 and 2; every term equally likely | selection acts within a few thousand steps on changes large enough to alter a fate |
 | lethal stress | intensity 1; uptake 0.0001; p53 and caspase rates; caspase half way at p53 of 0.4; fragmentation 8 pixels per step | continuous exposure empties the cord against its vessel and leaves a refuge, a periodic one lets it grow back |
+| perturbation | intensity 1; uptake 0.00002, oxygen's; a hold on MEK at rate 2; BIM held near 1 at 0.1 and destroyed on ERK at 0.2, half way at ERK of 0.2; BAX switched on by BIM at 0.046; tracked between 40 and 20 living cells, from step 400 | a cell out of reach is the fuller cell, with a chance of starting apoptosis near one in ten thousand a step; one at the source stops growing and has a chance near 0.015; the bounds a little under what the cord holds and half that (chapter 29) |
 | epithelium | NOTCH's baseline 0.001 and crowding at 0.3, half way at 75% of reference size; shedding 6 pixels per step; cells 10 pixels across; mutation rate 1 in 100 | NOTCH set on the mouse oesophagus's clones (chapter 24), the setting nearest them of those tried, still a third too large at a month and five times at six months; the rest so that the layer turns over in a few hundred steps and holds its size on a 200 pixel grid |
 | competition | a ceiling on the size a cell asks for at 1.5 times its reference, what a normal cell asks for; three mutations in ten rewiring | a growth signal buys no size, and a NOTCH term can be lost outright |
 | units | 0.56 hours per step for the sheet; 0.3 to 0.9 for the tumour | a living cell of the sheet divides about every 104 steps, a mouse oesophageal basal cell every 2.4 days; the tumour's spheroid doubles every 50 steps, melanoma cells in 16 to 47 hours |

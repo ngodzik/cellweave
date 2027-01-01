@@ -24,6 +24,8 @@ Every word the course uses, in one place. Chapter numbers point to where each is
 
 **BCL2** (2). B-cell lymphoma 2, a survival protein. When it falls below 0.25 the cell is necrotic.
 
+**BIM** (29). BCL2-interacting mediator of cell death. A protein that opens the mitochondria as BAX does, destroyed on ERK's signal: a cell whose ERK falls keeps its BIM and starts apoptosis.
+
 **Capillary** (3, 18). The finest blood vessel, where oxygen leaves the blood. No cell in the body is further than 100 to 200 micrometres from one. Here also a vessel lying across the box, which blood enters on one side and leaves on the other.
 
 **Caspase** (8). The enzymes that carry out apoptosis, cutting the cell's own proteins apart. Here one node, switched on sharply by p53, or in the fuller cell of chapter 28 by BAX.
@@ -47,6 +49,8 @@ Every word the course uses, in one place. Chapter numbers point to where each is
 **Co-option** (16, 18). A tumour growing along the vessels already there instead of calling new ones. In some tumours the co-opted vessels then regress.
 
 **Common random numbers** (10). Comparing two configurations under the same seeds, pair by pair, so the history they share drops out and what differs is what differs between them.
+
+**Competitive release** (29). Where two kinds compete for the same room, removing one hands the room to the other. Why a pressure that kills the sensitive cells could favour the insensitive ones, if there are any.
 
 **Contact energy, J** (1). What a piece of boundary between two cells of given kinds costs.
 
@@ -124,6 +128,8 @@ Every word the course uses, in one place. Chapter numbers point to where each is
 
 **Immunoediting** (22, 23). The immune system shaping a tumour: eliminating it, holding it in equilibrium, or selecting the cells that escape it.
 
+**Insensitive** (29). Said of a cell whose network, under a perturbation, gives under half the chance of starting apoptosis the unmutated network would. Asked of the network out of the tissue, so that being out of reach does not count.
+
 **Jacobi** (3). The plain way to relax a field, one full update from the previous state. Replaced by SOR for steady states.
 
 **Killer T cell, cytotoxic T lymphocyte** (22). An immune cell that recognises an infected or abnormal cell and kills it by contact. Here an immune cell of the lattice that arrives through a vessel carrying blood.
@@ -178,6 +184,8 @@ Every word the course uses, in one place. Chapter numbers point to where each is
 
 **p53** (8). The protein that rises when a cell is damaged and decides between repair and apoptosis. Here switched on by the stress; in the fuller cell of chapter 28 it also raises MDM2, p21 and BAX.
 
+**Pacing** (29). When a perturbation is on: continuous, periodic, or tracked, switched on at one count of living cells and off at a lower one.
+
 **Passenger** (9). A mutation carried along by a lineage that won for other reasons. Here, one whose suppression leaves the history identical to the last bit.
 
 **PD-L1** (23). Programmed death-ligand 1, a protein on a cell's surface that holds back the killer T cells that touch it. Here the node a tumour network may name as its evasion, which shields a cell in proportion to its level.
@@ -185,6 +193,8 @@ Every word the course uses, in one place. Chapter numbers point to where each is
 **PDE** (3). Partial differential equation: rates of change in time and space. Oxygen is one.
 
 **Perfusion** (14, 16, 19). Blood flowing through a vessel. Here a sprout carries blood, and oxygen, from its first pixel, or only once its tip has joined another vessel and closed a loop.
+
+**Perturbation** (29). Pressure on one protein of the cells' networks, from an abstract agent that comes in where oxygen does. What it presses on is the network file's to say; in the shipped example, MEK.
 
 **Phosphorylation** (28). Attaching a phosphate group to a protein, which is how a kinase switches its target on or off.
 
@@ -231,6 +241,8 @@ Every word the course uses, in one place. Chapter numbers point to where each is
 **Seed** (1). The number that starts the random draws. Same seed, same run.
 
 **Selection** (6). Variants leaving more descendants because of what they do where they are. Nobody chooses the winner.
+
+**Selection pressure** (6, 29). Whatever in a cell's surroundings makes some variants leave more descendants than others: the shortage of oxygen, the shortage of room, or a pressure applied from outside.
 
 **Single progenitor model** (12, 24). Every dividing basal cell alike; a division makes two dividing cells, two differentiating ones, or one of each, by chance and on average one of each. In the mouse oesophagus each of the first two happens one division in ten.
 

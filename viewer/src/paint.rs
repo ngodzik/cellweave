@@ -109,6 +109,8 @@ pub enum View {
     Clone,
     /// The lethal stress each pixel sits in, cells included.
     Stress,
+    /// The perturbation each pixel sits in, cells included.
+    Perturbation,
     /// The call for vessels each pixel sits in, cells included, where
     /// vessels can grow.
     Vegf,
@@ -187,6 +189,8 @@ fn paint(sim: &Simulation<Running>, view: View, open: Option<CellId>, out: &mut 
     let lattice = sim.lattice();
     let oxygen = sim.oxygen();
     let stress = |x: u32, y: u32| sim.stress().map_or(0.0, |f| f.concentration_at(x, y)) as f32;
+    let perturbation =
+        |x: u32, y: u32| sim.perturbation().map_or(0.0, |f| f.concentration_at(x, y)) as f32;
     let vegf = |x: u32, y: u32| sim.vegf().map_or(0.0, |f| f.concentration_at(x, y)) as f32;
     let (w, h) = lattice.dims();
 
@@ -203,6 +207,7 @@ fn paint(sim: &Simulation<Running>, view: View, open: Option<CellId>, out: &mut 
                 OBSTACLE => bytes(vessel_colour(sim, view, x, y)),
                 0 if view == View::Flow => bytes(MEDIUM_EMPTY),
                 _ if view == View::Stress => bytes(ramp(stress(x, y))),
+                _ if view == View::Perturbation => bytes(ramp(perturbation(x, y))),
                 _ if view == View::Vegf => bytes(ramp(vegf(x, y))),
                 0 => bytes(MEDIUM_EMPTY.mix(&MEDIUM_FULL, oxygen.concentration_at(x, y) as f32)),
                 _ if view == View::Oxygen => bytes(ramp(oxygen.concentration_at(x, y) as f32)),

@@ -15,8 +15,8 @@ use std::marker::PhantomData;
 use cellweave_core::{
     Angiogenesis, CellId, CellInputs, CellKind, CellSnapshot, CellweaveError, CloneId,
     Concentration, Cycle, DiffusionField, Exposure, Immunity, NecroticFactor, NetworkSpec,
-    OxygenSource, Perfusion, Pos2, Pos3, Seeding, SignalingNetwork, SimSnapshot, StillMedium,
-    TimeStep, Tracing, Volume, Waste,
+    OxygenSource, Perfusion, Perturbation, Pos2, Pos3, Seeding, SignalingNetwork, SimSnapshot,
+    StillMedium, TimeStep, Tracing, Volume, Waste,
 };
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
@@ -155,6 +155,10 @@ const EDGE_PASSES: usize = 8;
 /// diffusion coefficient for both keeps the comparison between the two fields
 /// a comparison of their uptakes alone.
 const STRESS_DIFFUSION: f64 = OXYGEN_DIFFUSION;
+
+/// The perturbation diffuses like oxygen, for the reason the stress does:
+/// its reach is then its uptake's alone to set.
+const PERTURBATION_DIFFUSION: f64 = OXYGEN_DIFFUSION;
 
 /// The waste diffuses like oxygen. In Greenspan's model only its production
 /// against its diffusion, and the level that arrests a cell, decide where
@@ -297,6 +301,10 @@ pub struct Scenario {
     /// network reads as its `necrotic_factor` input. `None` leaves the field
     /// unsolved and every cell reading zero, and the run is the one it was.
     pub necrotic_factor: Option<NecroticFactor>,
+    /// A perturbation of the cells' networks, if any, which each cell's
+    /// network reads as its `perturbation` input. `None` leaves the field
+    /// unsolved and every cell reading zero, and the run is the one it was.
+    pub perturbation: Option<Perturbation>,
     /// A bath whose medium is still, so that what reaches the tissue's
     /// surface is what diffuses through it: the more the tissue consumes, the
     /// less. Only around a spheroid in a volume. `None` holds the medium at
@@ -409,6 +417,9 @@ pub struct StepReport {
     /// Level of the lethal stress held at its source during this step: the
     /// exposure's intensity while it is on, zero otherwise or without one.
     pub exposure: f64,
+    /// Level of the perturbation held at its source during this step: its
+    /// intensity while it is on, zero otherwise or without one.
+    pub perturbation: f64,
     /// The tissue touched the edge of the box during this step.
     ///
     /// The bath is defined by what it can reach from the edge, so from here on
@@ -451,6 +462,13 @@ pub struct Simulation<S: SimState> {
     waste: Option<ScalarField>,
     /// The factor the dead release, when the scenario has one.
     necrotic_factor: Option<ScalarField>,
+    /// The perturbation, when the scenario has one.
+    perturbation: Option<ScalarField>,
+    /// Level the perturbation's field was last solved for, as
+    /// `stress_level` is the stress's: zero while it is off.
+    perturbation_level: f64,
+    /// Steps the perturbation has been on so far.
+    perturbed_steps: u64,
     /// The sprouts growing, and where every one started.
     vessels: Vessels,
     rng: StdRng,
@@ -840,6 +858,54 @@ impl Simulation<Configured> {
             }
         };
 
+        let perturbation = match scenario.perturbation {
+            None => None,
+            Some(p) => {
+                if !(p.intensity.is_finite() && p.intensity >= 0.0) {
+                    return Err(CellweaveError::Config(format!(
+                        "the perturbation's intensity is {}; it must be zero or more",
+                        p.intensity
+                    )));
+                }
+                if !(p.uptake.is_finite() && p.uptake > 0.0) {
+                    return Err(CellweaveError::Config(format!(
+                        "the perturbation's uptake is {}; the cells must take some of it up, \
+                         or it fills the box whatever its source",
+                        p.uptake
+                    )));
+                }
+                match p.pacing {
+                    cellweave_core::Pacing::Periodic { on: 0, .. } => {
+                        return Err(CellweaveError::Config(
+                            "a periodic perturbation that is on for zero steps is never on".into(),
+                        ));
+                    }
+                    cellweave_core::Pacing::Tracked { above, below } if below >= above => {
+                        return Err(CellweaveError::Config(format!(
+                            "a tracked perturbation switches on at {above} living cells and \
+                             off at {below}; it must switch off below where it switches on"
+                        )));
+                    }
+                    _ => {}
+                }
+                if scenario.oxygen_uptake == 0.0 {
+                    return Err(CellweaveError::Config(
+                        "a perturbation comes in where oxygen does, and this scenario has the \
+                         field off; it has no source to come in from"
+                            .into(),
+                    ));
+                }
+                Some(ScalarField::with_depth(
+                    scenario.width,
+                    scenario.height,
+                    scenario.depth,
+                    PERTURBATION_DIFFUSION,
+                    0.0,
+                    0.0,
+                )?)
+            }
+        };
+
         let waste = match scenario.waste {
             None => None,
             Some(_) => Some(ScalarField::with_depth(
@@ -1038,6 +1104,9 @@ impl Simulation<Configured> {
             vegf,
             waste,
             necrotic_factor,
+            perturbation,
+            perturbation_level: 0.0,
+            perturbed_steps: 0,
             vessels,
             first,
             next_mcs: 0,
@@ -1096,6 +1165,9 @@ impl Simulation<Configured> {
             vegf: self.vegf,
             waste: self.waste,
             necrotic_factor: self.necrotic_factor,
+            perturbation: self.perturbation,
+            perturbation_level: self.perturbation_level,
+            perturbed_steps: self.perturbed_steps,
             vessels: self.vessels,
             rng: self.rng,
             first: self.first,
@@ -1170,6 +1242,11 @@ impl Simulation<Running> {
             .necrotic_factor
             .as_ref()
             .map(|field| mean_per_cell(field, &self.lattice));
+        let perturbation = self.settle_perturbation(mcs)?;
+        let local_perturbation = self
+            .perturbation
+            .as_ref()
+            .map(|field| mean_per_cell(field, &self.lattice));
 
         // 2. Advance every living network by NETWORK_TIME_PER_MCS units of its
         //    time. A dead cell's network is frozen where it stopped, and so is
@@ -1190,6 +1267,7 @@ impl Simulation<Running> {
                 local_stress.as_ref().map_or(0.0, |s| s[i + 1]),
                 local_waste.as_ref().map_or(0.0, |w| w[i + 1]),
                 local_factor.as_ref().map_or(0.0, |f| f[i + 1]),
+                local_perturbation.as_ref().map_or(0.0, |p| p[i + 1]),
             );
             for _ in 0..NETWORK_TIME_PER_MCS {
                 net.step(TimeStep(1.0), &inputs);
@@ -1328,6 +1406,7 @@ impl Simulation<Running> {
             relax_steps,
             first_cell_oxygen: local_o2.get(self.first.0 as usize).copied().unwrap_or(0.0),
             exposure,
+            perturbation,
             // A sheet touches the edge from the start; the edge only means
             // something for a tissue grown from one cell inside a supply.
             reached_edge: self.scenario.seeding == Seeding::Single && self.touches_the_edge(),
@@ -2022,35 +2101,55 @@ impl<S: SimState> Simulation<S> {
             self.stress_level = 0.0;
             return Ok(0.0);
         }
-        apply_uptake(field, &self.lattice, exposure.uptake);
-        field.release_all();
-        match self.scenario.oxygen_source {
-            OxygenSource::Bath => hold_medium_bath(field, &self.lattice, level),
-            OxygenSource::Vessel { .. } | OxygenSource::Capillary { .. } => {
-                apply_background_uptake(field, &self.lattice, exposure.uptake);
-                match self
-                    .scenario
-                    .angiogenesis
-                    .and_then(|a| a.half_delivery_flow)
-                {
-                    None => hold_vessels_at(field, &self.lattice, level, |x, y| {
-                        self.vessels.carries_blood(x, y)
-                    }),
-                    Some(half) => hold_vessels_by(field, &self.lattice, level, |x, y| {
-                        delivered(&self.vessels, x, y, half)
-                    }),
-                }
-            }
-        }
-        let (tolerance, max_sweeps) = if level == self.stress_level {
-            (OXYGEN_TOLERANCE * exposure.uptake, OXYGEN_MAX_STEPS)
-        } else {
-            (OXYGEN_WARMUP_TOLERANCE, OXYGEN_WARMUP_MAX_STEPS)
-        };
-        field
-            .relax(TimeStep(1.0), tolerance, max_sweeps)
-            .map_err(|e| CellweaveError::Simulation(format!("stress at MCS {mcs}: {e}")))?;
+        supply(
+            field,
+            &self.lattice,
+            &self.vessels,
+            &self.scenario,
+            level,
+            exposure.uptake,
+            level == self.stress_level,
+        )
+        .map_err(|e| CellweaveError::Simulation(format!("stress at MCS {mcs}: {e}")))?;
         self.stress_level = level;
+        Ok(level)
+    }
+
+    /// Solve the perturbation's field for step `mcs`, and say what level its
+    /// source held. Without a perturbation there is no field and the level
+    /// is zero.
+    ///
+    /// Solved as the stress is: zero everywhere while it is off, and from
+    /// scratch, tightly, whenever it switches. Whether it is on is the
+    /// scenario's pacing to say, from the cells alive at the start of the
+    /// step; reading them draws nothing from the run's generator.
+    fn settle_perturbation(&mut self, mcs: u64) -> Result<f64, CellweaveError> {
+        let Some(perturbation) = self.scenario.perturbation else {
+            return Ok(0.0);
+        };
+        let living = self.living();
+        let on = perturbation.is_on(mcs, self.perturbation_level > 0.0, living);
+        let Some(field) = self.perturbation.as_mut() else {
+            return Ok(0.0);
+        };
+        let level = if on { perturbation.intensity } else { 0.0 };
+        if level == 0.0 {
+            field.fill(0.0);
+            self.perturbation_level = 0.0;
+            return Ok(0.0);
+        }
+        supply(
+            field,
+            &self.lattice,
+            &self.vessels,
+            &self.scenario,
+            level,
+            perturbation.uptake,
+            level == self.perturbation_level,
+        )
+        .map_err(|e| CellweaveError::Simulation(format!("perturbation at MCS {mcs}: {e}")))?;
+        self.perturbation_level = level;
+        self.perturbed_steps += 1;
         Ok(level)
     }
 
@@ -2212,6 +2311,23 @@ impl<S: SimState> Simulation<S> {
         self.stress.as_ref()
     }
 
+    /// The perturbation's field, as it was last settled, or `None` when the
+    /// scenario has none.
+    pub fn perturbation(&self) -> Option<&ScalarField> {
+        self.perturbation.as_ref()
+    }
+
+    /// The level the perturbation's source holds now: its intensity while
+    /// it is on, zero while it is off or without one.
+    pub fn perturbation_level(&self) -> f64 {
+        self.perturbation_level
+    }
+
+    /// Steps the perturbation has been on so far.
+    pub fn perturbed_steps(&self) -> u64 {
+        self.perturbed_steps
+    }
+
     /// The waste field, as it was last settled, or `None` when the scenario
     /// has no waste.
     pub fn waste(&self) -> Option<&ScalarField> {
@@ -2303,6 +2419,7 @@ impl<S: SimState> Simulation<S> {
             mean(self.stress.as_ref()),
             mean(self.waste.as_ref()),
             mean(self.necrotic_factor.as_ref()),
+            mean(self.perturbation.as_ref()),
         ))
     }
 
@@ -2495,6 +2612,44 @@ pub fn capillary_row(height: u32) -> u32 {
     height / 4
 }
 
+/// Solve a field that comes in where oxygen does, held at `level` at its
+/// source and taken up at `uptake` by every pixel that consumes: the lethal
+/// stress, and the perturbation.
+///
+/// `settled` says the field was last solved for this same level, and a
+/// per-step tolerance is then enough; otherwise it is solved tightly, as the
+/// oxygen is at the start.
+fn supply(
+    field: &mut ScalarField,
+    lattice: &CpmLattice,
+    vessels: &Vessels,
+    scenario: &Scenario,
+    level: f64,
+    uptake: f64,
+    settled: bool,
+) -> Result<usize, CellweaveError> {
+    apply_uptake(field, lattice, uptake);
+    field.release_all();
+    match scenario.oxygen_source {
+        OxygenSource::Bath => hold_medium_bath(field, lattice, level),
+        OxygenSource::Vessel { .. } | OxygenSource::Capillary { .. } => {
+            apply_background_uptake(field, lattice, uptake);
+            match scenario.angiogenesis.and_then(|a| a.half_delivery_flow) {
+                None => hold_vessels_at(field, lattice, level, |x, y| vessels.carries_blood(x, y)),
+                Some(half) => {
+                    hold_vessels_by(field, lattice, level, |x, y| delivered(vessels, x, y, half))
+                }
+            }
+        }
+    }
+    let (tolerance, max_sweeps) = if settled {
+        (OXYGEN_TOLERANCE * uptake, OXYGEN_MAX_STEPS)
+    } else {
+        (OXYGEN_WARMUP_TOLERANCE, OXYGEN_WARMUP_MAX_STEPS)
+    };
+    field.relax(TimeStep(1.0), tolerance, max_sweeps)
+}
+
 /// The decay rate that gives VEGF the reach a scenario states.
 fn vegf_decay(angiogenesis: &Angiogenesis) -> f64 {
     VEGF_DIFFUSION / (angiogenesis.reach * angiogenesis.reach)
@@ -2508,7 +2663,14 @@ fn vegf_decay(angiogenesis: &Angiogenesis) -> f64 {
 /// and that is the signal contact inhibition in an epithelium runs on.
 /// What a network reads, from the local levels of the fields and how
 /// squeezed its cell is.
-fn cell_inputs(o2: f64, crowding: f64, stress: f64, waste: f64, factor: f64) -> CellInputs {
+fn cell_inputs(
+    o2: f64,
+    crowding: f64,
+    stress: f64,
+    waste: f64,
+    factor: f64,
+    perturbation: f64,
+) -> CellInputs {
     CellInputs {
         o2: Concentration(o2),
         egf: Concentration(EGF),
@@ -2517,6 +2679,7 @@ fn cell_inputs(o2: f64, crowding: f64, stress: f64, waste: f64, factor: f64) -> 
         stress: Concentration(stress),
         waste: Concentration(waste),
         necrotic_factor: Concentration(factor),
+        perturbation: Concentration(perturbation),
     }
 }
 
@@ -2611,6 +2774,7 @@ mod tests {
             contact_order: 1,
             waste: None,
             necrotic_factor: None,
+            perturbation: None,
             still_medium: None,
         }
     }
